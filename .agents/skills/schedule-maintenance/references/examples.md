@@ -42,8 +42,28 @@
 3. 一条 POST：
 
 ```bash
--d '{"datasetId":"other","title":"パルカNEWS｜パルワールド オフィシャルカードゲーム","scheduledAt":"2026-11-25T20:00:00+09:00","kind":"event","url":"https://www.youtube.com/live/zdFXJG5tRWc","participants":["ritsu","yuno"],"source":"manual"}'
+-d '{"datasetId":"other","title":"パルカNEWS｜帕鲁世界 官方卡牌游戏","scheduledAt":"2026-11-25T20:00:00+09:00","kind":"event","url":"https://www.youtube.com/live/zdFXJG5tRWc","participants":["ritsu","yuno"],"source":"manual"}'
 ```
 
 4. GET 验证 `state=upcoming`、`timeTentative=false`、`date=2026-11-25`、`slot=late`。
 5. 每周固定节目只录已公布的场次，后续各周等新预告再加。
+
+## 6. 成员发的周排期海报（带图）
+
+用户给一条 `x.com` 推文，正文只有 `・ぽっぽ～♪` `・きみはまるくん！` 这类短 bullet，
+配图才是完整排期：
+
+1. 取图：`anon-tweet.ts get <id> --json` 拿 `mediaDetails[].media_url_https`，
+   `anon-tweet.ts image '<url>?name=orig' --out <path>` 落盘后直接看图。
+2. 图上的日期 / 时刻 / 分类 / 多行文案都按图读，推文 bullet 只当索引；
+   图与推文冲突以图为准。图上星期几标错时按 `YYYY-MM-DD` 落行并跟用户确认。
+3. 标题取图上**完整**文案并译成简体中文，作品名保留原文：
+
+| 图上文案 | 写入的 title |
+| --- | --- |
+| `朝活` / `ぽっぽ～♪` / `社長のみなさ～ん` / `12月ですよ～♪` | `【朝活】咕咕～♪各位社长～已经是12月啦♪` |
+| `アワーノーツ「きみはまるくん」ストーリーをいっしょに読もう♪` | `Our Notes「你是丸君」一起来读剧情故事吧♪` |
+| `ゲーム` / `丸三年ぶり再診断！性格診断ゲーム！` | `时隔整三年再次诊断！性格测试游戏！` |
+
+4. 图上有精确时刻就用 `scheduledAt`（`+09:00`），不要退化成 `slot`。
+5. 三条 POST 后 GET 校验 `title` 已是中文、`timeTentative=false`、`state=upcoming`。
