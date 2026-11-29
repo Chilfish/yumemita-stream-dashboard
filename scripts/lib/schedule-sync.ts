@@ -3,10 +3,11 @@
  *
  * 只处理 `is_upcoming` 与 `is_live`：
  * - `is_upcoming` 写入标题、预定时刻、预计时长；没有时刻的进「日期待定」。
+ * - flat-playlist 不给未来场的 `release_timestamp`，缺时刻时按 videoId 补一次 watch 页。
  * - `is_live` 只更新直播标记，不新建行；结束后照常由 ingest 写入 `streams`。
  * - 已在 `streams` 里的场次跳过，避免留下过期日程。
  */
-import { and, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import type { Db } from '@/db/connection.ts'
 import { scheduledStreams } from '@/db/schema.ts'
 import {
@@ -17,6 +18,8 @@ import {
   slotForJstTime,
   videoIdFromUrl,
 } from '@/lib/schedule.ts'
+import { extractWatchPage, WATCH_URL, WEB_HEADERS } from './innertube-live.ts'
+import { runPool } from './pool.ts'
 import type { ChannelEntry } from './update-plan.ts'
 import { normalizeScheduleKeys } from './schedule-match.ts'
 
@@ -91,7 +94,54 @@ export interface ScheduleSyncResult {
   live: number
   normalized: number
   pruned: number
+  timesResolved: number
   changed: boolean
+}
+
+export interface UpcomingTimeOptions {
+  /** 取 watch 页 HTML，测试注入用；默认走 innertube watch 页。 */
+  fetchPage?: (videoId: string) => Promise<string>
+  concurrency?: number
+}
+
+async function fetchWatchHtml(videoId: string): Promise<string> {
+  const response = await fetch(WATCH_URL(videoId), { headers: WEB_HEADERS })
+  if (!response.ok) throw new Error(`watch 页 HTTP ${response.status}`)
+  return response.text()
+}
+
+/**
+ * 补齐未来场的开播时刻。
+ *
+ * 频道 `/streams` 用 `--flat-playlist` 拉，upcoming 条目只有 `live_status`、没有
+ * `release_timestamp`，直接写库会得到没有日期/时段的 `yt:` 行，与手工登记的同场日程
+ * 各占一行且永远归并不了。这里按 videoId 补一次 watch 页；失败保留原值，不影响整轮同步。
+ */
+export async function fillUpcomingTimes(
+  entries: ChannelEntry[],
+  options: UpcomingTimeOptions = {},
+): Promise<{ entries: ChannelEntry[], resolved: number }> {
+  const targets = entries.filter(entry => entry.liveStatus === 'is_upcoming' && !entry.scheduledAt)
+  if (targets.length === 0) return { entries, resolved: 0 }
+
+  const fetchPage = options.fetchPage ?? fetchWatchHtml
+  const times = new Map<string, string>()
+
+  await runPool(targets, options.concurrency ?? 3, async (entry) => {
+    const page = extractWatchPage(await fetchPage(entry.id))
+    if (page.scheduledStart)
+      times.set(entry.id, new Date(page.scheduledStart * 1000).toISOString())
+  }, { name: 'schedule-times' })
+
+  if (times.size === 0) return { entries, resolved: 0 }
+
+  return {
+    entries: entries.map((entry) => {
+      const scheduledAt = times.get(entry.id)
+      return scheduledAt ? { ...entry, scheduledAt } : entry
+    }),
+    resolved: times.size,
+  }
 }
 
 const STALE_SCHEDULE_DAYS = 30
@@ -101,7 +151,8 @@ const DAY_MS = 86_400_000
  * 清理长期不再出现在频道列表里的自动日程。
  *
  * `pending` 本身没有出口：过期后既不会自动变成已入库，也不会消失。
- * 这里按 `last_seen_at` 与日期剪掉自动行；手工行不动，已取消行也不动。
+ * 这里按 `last_seen_at` 剪掉自动行；手工行不动，已取消行也不动。
+ * 没有日期 / 时段的行（`yt:` 兜底键）同样按 `last_seen_at` 判过期，否则永远清不掉。
  */
 export async function pruneStaleSchedules(
   db: Db,
@@ -118,7 +169,10 @@ export async function pruneStaleSchedules(
       eq(scheduledStreams.datasetId, datasetId),
       eq(scheduledStreams.source, 'youtube'),
       lt(scheduledStreams.lastSeenAt, cutoff),
-      lt(scheduledStreams.date, today),
+      or(
+        isNull(scheduledStreams.date),
+        lt(scheduledStreams.date, today),
+      ),
     ))
     .returning({ eventKey: scheduledStreams.eventKey })
   return deleted.length
@@ -128,9 +182,11 @@ interface ExistingScheduleRow {
   eventKey: string
   videoId: string | null
   url: string | null
+  title: string
   date: string | null
   slot: string | null
   scheduledAt: Date | null
+  source: string
 }
 
 function minutesBetween(left: Date | null, right: Date | null): number | null {
@@ -158,9 +214,11 @@ async function upsertScheduleEntries(
       eventKey: scheduledStreams.eventKey,
       videoId: scheduledStreams.videoId,
       url: scheduledStreams.url,
+      title: scheduledStreams.title,
       date: scheduledStreams.date,
       slot: scheduledStreams.slot,
       scheduledAt: scheduledStreams.scheduledAt,
+      source: scheduledStreams.source,
     })
     .from(scheduledStreams)
     .where(eq(scheduledStreams.datasetId, datasetId))
@@ -201,11 +259,13 @@ async function upsertScheduleEntries(
 
     if (target) {
       claimed.add(target.eventKey)
+      // 手工行的人工标题（含译名）不被频道列表的原文标题覆盖；空标题才回填。
+      const keepTitle = target.source === 'manual' && target.title.trim() !== ''
       await db
         .update(scheduledStreams)
         .set({
           videoId: entry.videoId,
-          title: entry.title,
+          ...(keepTitle ? {} : { title: entry.title }),
           url: entry.url,
           lastSeenAt: now,
           updatedAt: now,
@@ -263,9 +323,11 @@ async function upsertScheduleEntries(
       eventKey,
       videoId: entry.videoId,
       url: entry.url,
+      title: entry.title,
       date: entry.date,
       slot: entry.slot,
       scheduledAt: entry.scheduledAt,
+      source: 'youtube',
     }
     byKey.set(eventKey, written)
     byVideo.set(entry.videoId, written)
@@ -284,7 +346,8 @@ export async function syncScheduleFromChannel(
   options: { now?: Date; knownIds?: Set<string> } = {},
 ): Promise<ScheduleSyncResult> {
   const now = options.now ?? new Date()
-  const plan = planScheduleEntries(entries, { knownIds: options.knownIds })
+  const filled = await fillUpcomingTimes(entries)
+  const plan = planScheduleEntries(filled.entries, { knownIds: options.knownIds })
 
   await upsertScheduleEntries(db, datasetId, plan.upcoming, now)
 
@@ -307,6 +370,7 @@ export async function syncScheduleFromChannel(
     live: plan.live.length,
     normalized,
     pruned,
+    timesResolved: filled.resolved,
     changed: plan.upcoming.length + plan.live.length + normalized + pruned > 0,
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planScheduleEntries } from "@scripts/lib/schedule-sync";
+import { fillUpcomingTimes, planScheduleEntries } from "@scripts/lib/schedule-sync";
 import type { ChannelEntry } from "@scripts/lib/update-plan";
 
 function entry(overrides: Partial<ChannelEntry> = {}): ChannelEntry {
@@ -71,5 +71,69 @@ describe("planScheduleEntries", () => {
 
     expect(plan.upcoming).toHaveLength(1);
     expect(plan.upcoming[0]?.title).toBe("未命名直播");
+  });
+});
+
+function watchPage(startEpoch: number | null): string {
+  const playabilityStatus = startEpoch == null
+    ? { status: "OK" }
+    : { status: "LIVE_STREAM_OFFLINE", scheduledStartTime: String(startEpoch) };
+  return `<script>var ytInitialPlayerResponse = ${JSON.stringify({ playabilityStatus })};</script>`;
+}
+
+describe("fillUpcomingTimes", () => {
+  it("给缺时刻的未来场补上 watch 页的开播时间", async () => {
+    const start = Math.floor(new Date("2026-12-02T21:30:00+09:00").getTime() / 1000);
+    const result = await fillUpcomingTimes(
+      [entry({ id: "NplVpRdr73M", scheduledAt: null })],
+      { fetchPage: async () => watchPage(start) },
+    );
+
+    expect(result.resolved).toBe(1);
+    expect(result.entries[0]?.scheduledAt).toBe("2026-12-02T12:30:00.000Z");
+  });
+
+  it("已有时刻或不是未来场的条目不再请求", async () => {
+    let calls = 0;
+    const result = await fillUpcomingTimes(
+      [
+        entry({ id: "aaa11111111" }),
+        entry({ id: "bbb22222222", liveStatus: "is_live", scheduledAt: null }),
+      ],
+      {
+        fetchPage: async () => {
+          calls += 1;
+          return watchPage(null);
+        },
+      },
+    );
+
+    expect(calls).toBe(0);
+    expect(result.resolved).toBe(0);
+  });
+
+  it("取页失败时保留原值", async () => {
+    const result = await fillUpcomingTimes(
+      [entry({ id: "ccc33333333", scheduledAt: null })],
+      {
+        fetchPage: async () => {
+          throw new Error("blocked");
+        },
+      },
+    );
+
+    expect(result.resolved).toBe(0);
+    expect(result.entries[0]?.scheduledAt).toBeNull();
+  });
+
+  it("watch 页没有 scheduledStartTime 时仍进日期待定", async () => {
+    const result = await fillUpcomingTimes(
+      [entry({ id: "ddd44444444", scheduledAt: null })],
+      { fetchPage: async () => watchPage(null) },
+    );
+
+    expect(result.resolved).toBe(0);
+    expect(result.entries[0]?.scheduledAt).toBeNull();
+    expect(planScheduleEntries(result.entries).upcoming[0]?.eventKey).toBe("yt:ddd44444444");
   });
 });
