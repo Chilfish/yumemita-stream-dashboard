@@ -9,6 +9,8 @@ bun install
 bun run dev
 ```
 
+仓库里 `CLAUDE.md` 与 `.claude/skills` 是指向 `AGENTS.md` 与 `.agents/skills` 的符号链接，让 Claude Code 读写同一份文件。Windows 上需要开启 Git 的 `core.symlinks`（`git config core.symlinks true`）与开发者模式，否则检出后得到的是两个普通文本文件。
+
 提交前跑：
 
 ```bash

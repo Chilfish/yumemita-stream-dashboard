@@ -193,7 +193,7 @@ bun run ymmt validate data  # 校验数据链路的 index / manifest / insights 
 | 文档 | 说明 |
 | --- | --- |
 | [README.md](../README.md) | 项目介绍、技术栈、路由、环境变量、部署 |
-| [AGENTS.md](../AGENTS.md) | AI Agent 协作入口（强制规范、技术约束、工作流） |
+| [AGENTS.md](../AGENTS.md) | AI Agent 协作入口（强制规范、技术约束、工作流）；`CLAUDE.md` 是指向它的符号链接 |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 人类贡献者指南 |
 | [CHANGELOG.md](../CHANGELOG.md) | 变更日志 |
 | [NOTICE.md](../NOTICE.md) | 数据与内容版权说明 |
