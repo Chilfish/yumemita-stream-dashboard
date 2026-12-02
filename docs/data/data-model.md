@@ -441,6 +441,7 @@ bun run ymmt data live-chat --video <videoId>                       # 已结束�
 | `event_key` | text | 已知日期 + 时段时用 `manual:<date>-<slot>`，同日同时段第 N 场为 `manual:<date>-<slot>-N`（N≥2）；时间未知时才用 `yt:<videoId>`。与 `dataset_id` 组成主键 |
 | `video_id` | text \| null | 已知的 YouTube video id；链接里的 id 只用于匹配，不改变主键 |
 | `title` | text | 日程标题；空字符串表示「待定」 |
+| `title_locked` | boolean | 标题锁定；为 true 时频道同步不用 YouTube 原文覆盖人工标题（通常是译名）。管理端写非空标题默认置 true |
 | `url` | text \| null | YouTube 链接 |
 | `date` | date \| null | JST 自然日；只知道日期和时段时由管理端写入 |
 | `slot` | text \| null | `early` / `mid` / `late`；有精确时间时派生 |

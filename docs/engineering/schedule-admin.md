@@ -67,6 +67,11 @@ curl -u "$ADMIN_USER:$ADMIN_PASSWORD" https://ymmt.chilfish.top/api/admin/schedu
 
 `GET` 返回的 `matchedStream` 可以用来确认某条日程已经关联到哪一场。
 
+**人工标题与锁定**：自动同步行（`source = youtube`）的标题默认跟随 YouTube 原文。管理端写入非空
+`title` 时会把该行标记为 `title_locked = true`，之后的频道同步保留人工标题（含译名），空标题才回填。
+自动行仍是自动同步行，清理与删除保护规则不变。PATCH 只在本次显式带了 `title` 时切换锁定，
+只改时间不会误锁原文；传 `titleLocked: false` 可恢复跟随原文。
+
 ## 4. 端点
 
 ### `GET /api/admin/schedule`
@@ -139,7 +144,8 @@ curl -u "$ADMIN_USER:$ADMIN_PASSWORD" \
 | 字段 | 必填 | 说明 |
 | --- | --- | --- |
 | `datasetId` | 是 | 成员 id 或官方账号 id（`yumemita` / `bangdream` / `other`）；目标库必须有该 dataset |
-| `title` | 否 | ≤200 字；预告里没有标题时可以省略，日历显示「待定」 |
+| `title` | 否 | ≤200 字；预告里没有标题时可以省略，日历显示「待定」。写非空标题默认锁定，频道同步不再覆盖 |
+| `titleLocked` | 否 | 标题锁定；默认在带标题时置 `true`，显式传 `false` 可解锁回自动同步 |
 | `date` | 条件 | 只给日期时还需 `slot` |
 | `slot` | 条件 | 没有 `scheduledAt` 时需要 |
 | `scheduledAt` | 否 | 带时区 ISO 8601 |

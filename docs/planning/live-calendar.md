@@ -118,6 +118,7 @@
 - `(dataset_id, video_id)` 的部分唯一索引防止手工行与自动行同时挂同一个视频。
 - `scheduled_at` 单列索引服务月份范围查询。
 - `date` / `slot` 与 `scheduled_at` 并存：前者给只知道早中晚的预告，后者给精确时刻；写入时统一由 `resolveScheduleTiming` 派生。
+- `title_locked`：人工改写的标题（通常是中文译名）锁定后，频道同步不再用 YouTube 原文覆盖；管理端写非空标题默认锁定。自动行仍保留 `source='youtube'`，只是标题受保护。
 
 ### 5.2 状态派生
 
