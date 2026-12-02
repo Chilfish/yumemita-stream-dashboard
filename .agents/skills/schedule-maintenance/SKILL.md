@@ -132,6 +132,13 @@ curl -s -u "$AUTH" "$BASE/api/admin/schedule?from=2026-11-08&to=2026-11-09"
 `state` 为 `upcoming` / `live` / `done` / `cancelled` / `pending`。
 接口字段、PATCH / DELETE 与状态含义见 [references/api.md](references/api.md)。
 
+**中文字段走 UTF-8 文件**：Windows 下 `curl -d '<中文>'` 会把标题转成乱码入库，
+标题含中文时写 UTF-8 文件再 `--data-binary @file`，发完 GET 复核。详见
+[references/api.md](references/api.md)「Windows 传中文的坑」。
+
+**改自动同步行的标题**：`source = youtube` 的行被 PATCH 标题后会标记 `title_locked`，
+之后频道同步不再覆盖；这是让译名长期保留的正确做法，不要改成手工行。
+
 ### 5. 回复用户
 
 用紧凑表格列出：日期、时段、成员或账号、标题（空则「待定」）、状态。

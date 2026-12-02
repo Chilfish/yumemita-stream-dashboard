@@ -79,6 +79,19 @@ curl -s -u "$AUTH" -H "content-type: application/json" \
 - 改期传 `date` + `slot`（或 `scheduledAt`），自然键会跟着改名；目标时段已被另一场占用时返回 `409`。
 - 取消传 `"cancelled": true`，恢复传 `false`；记录保留。
 - 只补链接传 `"url"`；主键不变。
+- 改标题传 `"title"`（简体中文）。管理端会把该行标记 `title_locked = true`，之后的频道同步不再把标题覆盖回 YouTube 原文；要恢复跟随原文传 `"titleLocked": false`。只改时间不会动锁定。
+
+### Windows 传中文的坑
+
+Windows 下用 `curl -d '<中文 JSON>'` 会把中文按当前代码页转坏成乱码入库（大括号里出现 `????` 就是它）。
+标题含中文时**不要**内联 `-d`，改为写 UTF-8 文件再 `--data-binary`：
+
+```bash
+curl -s -u "$AUTH" -H "content-type: application/json; charset=utf-8" \
+  -X PATCH "$BASE/api/admin/schedule" --data-binary @temp/patch.json
+```
+
+或直接用 Node/Bun 的 `fetch` 发请求；发完务必 GET 确认标题没有乱码。
 
 ## DELETE：删除手工行
 
