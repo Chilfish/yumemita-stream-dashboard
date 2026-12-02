@@ -125,6 +125,16 @@ export function ScheduleForm({
             placeholder="标题可以留空，例如：雑談 / 歌枠"
             value={form.title}
           />
+          <label className="mt-1 flex items-center gap-2 text-footnote text-foreground">
+            <Switch
+              checked={form.titleLocked}
+              onCheckedChange={checked => onChange({ titleLocked: checked })}
+            />
+            锁定标题
+          </label>
+          <FieldDescription>
+            锁定后自动同步不会再用 YouTube 原文覆盖这个标题；译名请保持锁定。
+          </FieldDescription>
         </Field>
 
         <Field>

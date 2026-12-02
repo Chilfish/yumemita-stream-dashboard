@@ -12,6 +12,8 @@ export interface FormState {
   /** owner 之外的参与成员，顺序即展示顺序。 */
   participants: string[];
   title: string;
+  /** 人工标题锁定：同步不再覆盖。 */
+  titleLocked: boolean;
   date: string;
   timeMode: "slot" | "time";
   slot: ScheduleSlot;
@@ -36,6 +38,7 @@ export function emptyForm(datasets: DatasetOption[], today: string): FormState {
     datasetId: datasets[0]?.id ?? "",
     participants: [],
     title: "",
+    titleLocked: false,
     date: today,
     timeMode: "slot",
     slot: "late",
