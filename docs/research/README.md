@@ -13,6 +13,8 @@
 | [seo-audit-2026-11-15.md](./seo-audit-2026-11-15.md) | 用 claude-seo 对线上站点做的一次完整 SEO 审计：工具评估、发现分级与修复顺序 | 2026-11-15 |
 | [ssr-html-classname-weight.md](./ssr-html-classname-weight.md) | SSR HTML 里 Tailwind 类名到底占多少：四个页面的实测、压缩后的边际成本、业内六类做法与本站模拟收益 | 2026-11-15 |
 | [danmaku-viewer-design.md](./danmaku-viewer-design.md) | 弹幕查看器调研：现有 InnerTube 采集、记录格式、平台限制与量级；新项目的数据结构、存储选型（SQLite / Neon）、写入路径与四种展示形态 | 2026-11-24 |
+| [danmaku-viewer-stack.md](./danmaku-viewer-stack.md) | 弹幕查看器用什么搭：Native Shell / MyGo / Web 三方对比、浮层三档取舍、为什么主形态应是 Web 静态站 | 2026-12-01 |
+| [danmaku-live-capture-deploy.md](./danmaku-live-capture-deploy.md) | 直播期弹幕采集怎么部署：无 VPS 下的调度（CF Cron → GHA）、运行时（Workflows / DO / Container / Fly）、落盘（Neon / DO / R2）与两个硬约束 | 2026-12-01 |
 
 ## 约定
 
