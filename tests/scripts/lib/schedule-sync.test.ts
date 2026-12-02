@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillUpcomingTimes, planScheduleEntries } from "@scripts/lib/schedule-sync";
+import { fillUpcomingTimes, planScheduleEntries, shouldKeepTitle } from "@scripts/lib/schedule-sync";
 import type { ChannelEntry } from "@scripts/lib/update-plan";
 
 function entry(overrides: Partial<ChannelEntry> = {}): ChannelEntry {
@@ -135,5 +135,31 @@ describe("fillUpcomingTimes", () => {
     expect(result.resolved).toBe(0);
     expect(result.entries[0]?.scheduledAt).toBeNull();
     expect(planScheduleEntries(result.entries).upcoming[0]?.eventKey).toBe("yt:ddd44444444");
+  });
+});
+
+describe("shouldKeepTitle", () => {
+  it("锁定的自动行保留人工译名，不被原文覆盖", () => {
+    expect(
+      shouldKeepTitle({ source: "youtube", titleLocked: true, title: "【歌回】唱歌和闲聊的时间" }),
+    ).toBe(true);
+  });
+
+  it("未锁定的自动行用 YouTube 原文更新", () => {
+    expect(
+      shouldKeepTitle({ source: "youtube", titleLocked: false, title: "【歌枠】おうたとざつだんのじかん" }),
+    ).toBe(false);
+  });
+
+  it("手工行即使未锁定也保留标题", () => {
+    expect(
+      shouldKeepTitle({ source: "manual", titleLocked: false, title: "歌回" }),
+    ).toBe(true);
+  });
+
+  it("空标题总是回填原文", () => {
+    expect(
+      shouldKeepTitle({ source: "youtube", titleLocked: true, title: "   " }),
+    ).toBe(false);
   });
 });

@@ -109,6 +109,11 @@ export const scheduledStreams = pgTable(
     eventKey: text('event_key').notNull(),
     videoId: text('video_id'),
     title: text('title').notNull(),
+    /**
+     * 人工改写的标题是否锁定：锁定后频道同步不再用 YouTube 原文覆盖。
+     * 自动行默认 `false`，管理端改标题时显式打开。
+     */
+    titleLocked: boolean('title_locked').notNull().default(false),
     url: text('url'),
     /** JST 自然日；只知道日期和时段时由管理端写入。 */
     date: date('date'),

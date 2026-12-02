@@ -23,6 +23,7 @@ function scheduleItem(overrides: Partial<AdminScheduleItem> = {}): AdminSchedule
     participants: [],
     videoId: null,
     title: "雑談",
+    titleLocked: false,
     url: null,
     date: "2026-11-08",
     slot: "late",

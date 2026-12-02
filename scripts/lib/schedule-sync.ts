@@ -187,11 +187,20 @@ interface ExistingScheduleRow {
   slot: string | null
   scheduledAt: Date | null
   source: string
+  titleLocked: boolean
 }
 
 function minutesBetween(left: Date | null, right: Date | null): number | null {
   if (!left || !right) return null
   return Math.abs(left.getTime() - right.getTime()) / 60_000
+}
+
+/**
+ * 频道同步遇到已有行时是否保留原标题。
+ * 手工行与锁定行的人工标题（含译名）都不被 YouTube 原文覆盖；空标题才回填。
+ */
+export function shouldKeepTitle(row: Pick<ExistingScheduleRow, 'source' | 'titleLocked' | 'title'>): boolean {
+  return (row.source === 'manual' || row.titleLocked) && row.title.trim() !== ''
 }
 
 /**
@@ -219,6 +228,7 @@ async function upsertScheduleEntries(
       slot: scheduledStreams.slot,
       scheduledAt: scheduledStreams.scheduledAt,
       source: scheduledStreams.source,
+      titleLocked: scheduledStreams.titleLocked,
     })
     .from(scheduledStreams)
     .where(eq(scheduledStreams.datasetId, datasetId))
@@ -259,8 +269,7 @@ async function upsertScheduleEntries(
 
     if (target) {
       claimed.add(target.eventKey)
-      // 手工行的人工标题（含译名）不被频道列表的原文标题覆盖；空标题才回填。
-      const keepTitle = target.source === 'manual' && target.title.trim() !== ''
+      const keepTitle = shouldKeepTitle(target)
       await db
         .update(scheduledStreams)
         .set({
@@ -328,6 +337,7 @@ async function upsertScheduleEntries(
       slot: entry.slot,
       scheduledAt: entry.scheduledAt,
       source: 'youtube',
+      titleLocked: false,
     }
     byKey.set(eventKey, written)
     byVideo.set(entry.videoId, written)

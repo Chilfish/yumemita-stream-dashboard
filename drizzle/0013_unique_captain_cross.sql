@@ -1,0 +1,1 @@
+ALTER TABLE "scheduled_streams" ADD COLUMN "title_locked" boolean DEFAULT false NOT NULL;

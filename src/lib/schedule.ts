@@ -306,6 +306,8 @@ export const scheduleFieldsSchema = v.object({
     v.regex(/^[A-Za-z0-9_-]{11}$/, "videoId 必须是 11 位"),
   ))),
   title: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(200, "title 太长")))),
+  /** 锁定标题后，频道同步不再用 YouTube 原文覆盖人工标题（含译名）。 */
+  titleLocked: v.optional(v.boolean()),
   date: v.optional(v.nullable(v.pipe(v.string(), v.check(value => isDateKey(value), "date 必须是 YYYY-MM-DD")))),
   slot: v.optional(v.nullable(v.picklist(SCHEDULE_SLOTS))),
   kind: v.optional(v.nullable(v.picklist(CONTENT_TYPES))),

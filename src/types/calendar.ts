@@ -113,6 +113,8 @@ export interface AdminScheduleItem {
   participants: string[];
   videoId: string | null;
   title: string;
+  /** 人工标题已锁定：频道同步不再用 YouTube 原文覆盖。 */
+  titleLocked: boolean;
   url: string | null;
   date: string | null;
   slot: ScheduleSlot | null;

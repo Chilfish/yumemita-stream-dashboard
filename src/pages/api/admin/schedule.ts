@@ -148,6 +148,7 @@ function rowToItem(row: typeof scheduledStreams.$inferSelect): AdminScheduleItem
     participants: row.participants ?? [],
     videoId: row.videoId,
     title: row.title,
+    titleLocked: row.titleLocked,
     url: row.url,
     date: timing.date,
     slot: timing.slot,
@@ -241,6 +242,8 @@ export const POST: APIRoute = async (context) => {
     eventKey,
     videoId: input.videoId ?? null,
     title: input.title ?? "",
+    // 管理端写入的非空标题默认锁定，避免频道同步把人工译名覆盖回原文。
+    titleLocked: input.title?.trim() ? (input.titleLocked ?? true) : false,
     url: input.url ?? null,
     date: timing.date,
     slot: timing.slot,
@@ -265,6 +268,8 @@ export const POST: APIRoute = async (context) => {
         // 重新提交同一条日程时，不擦掉自动同步补上的标题、链接与关联视频。
         videoId: sql`coalesce(excluded.video_id, ${scheduledStreams.videoId})`,
         title: sql`case when excluded.title = '' then ${scheduledStreams.title} else excluded.title end`,
+        // 重新提交带空标题时沿用原锁定值；显式带标题则按本次请求覆盖。
+        titleLocked: sql`case when excluded.title = '' then ${scheduledStreams.titleLocked} else excluded.title_locked end`,
         url: sql`coalesce(excluded.url, ${scheduledStreams.url})`,
         date: sql`excluded.date`,
         slot: sql`excluded.slot`,
@@ -311,6 +316,7 @@ export const PATCH: APIRoute = async (context) => {
     datasetId,
     eventKey,
     title: pick(body, "title", existing.title),
+    titleLocked: pick(body, "titleLocked", existing.titleLocked),
     date: pick(body, "date", existing.date),
     slot: clearsSlot
       ? null
@@ -339,6 +345,8 @@ export const PATCH: APIRoute = async (context) => {
   }
 
   const timing = resolveScheduleTiming(input);
+  // 只有本次显式改标题才切换锁定；只改时间不能把原日文标题锁死。
+  const titleChanged = Object.hasOwn(body, "title");
   // 自然键行改期时同步改名，序号保持不变；显式 id 行保持原键。
   const parts = parseManualEventKey(eventKey);
   const nextKey = parts && timing.date && timing.slot
@@ -361,6 +369,8 @@ export const PATCH: APIRoute = async (context) => {
         .update(scheduledStreams)
         .set({
           title: input.title?.trim() ? input.title : target.title,
+          // 只有本次显式改标题才切换锁定，避免只改时间就把原文标题锁死。
+          titleLocked: titleChanged ? (input.titleLocked ?? true) : target.titleLocked,
           url: input.url ?? target.url,
           date: timing.date ?? target.date,
           slot: timing.slot ?? target.slot,
@@ -401,6 +411,7 @@ export const PATCH: APIRoute = async (context) => {
       eventKey: nextKey,
       videoId: input.videoId ?? null,
       title: input.title ?? "",
+      titleLocked: titleChanged ? (input.titleLocked ?? true) : existing.titleLocked,
       url: input.url ?? null,
       date: timing.date,
       slot: timing.slot,
