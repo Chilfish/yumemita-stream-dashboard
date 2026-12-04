@@ -1,3 +1,4 @@
+import { parseApiIds, parseApiInteger } from '@/lib/api-params'
 import { classifyTitle } from '@/lib/classify'
 import type { SortDirection, StreamTypeFilter, TableSortKey } from '@/lib/table-params'
 import { isSortDirection, isStreamTypeFilter, isTableSortKey } from '@/lib/table-params'
@@ -19,7 +20,6 @@ export const STREAM_SEARCH_MAX_LIMIT = 200
 const MAX_OFFSET = 100_000
 const MAX_QUERY_CHARS = 120
 const MAX_MEMBERS = 50
-const MEMBER_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 export interface StreamSearchParams {
@@ -49,40 +49,9 @@ function isValidIsoDay(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
-function parseInteger(
-  raw: string | null,
-  fallback: number,
-  field: string,
-  min: number,
-  max: number,
-): { value: number; error: string | null } {
-  if (raw == null || raw.trim() === '') return { value: fallback, error: null }
-  if (!/^\d+$/.test(raw.trim())) {
-    return { value: fallback, error: `${field} 必须是整数` }
-  }
-  const value = Number(raw)
-  if (!Number.isSafeInteger(value) || value < min || value > max) {
-    return { value: fallback, error: `${field} 必须在 ${min}–${max} 之间` }
-  }
-  return { value, error: null }
-}
-
 function parseMembers(searchParams: URLSearchParams): { members: string[]; error: string | null } {
-  const ids: string[] = []
-  for (const value of [...searchParams.getAll('member'), ...searchParams.getAll('members')]) {
-    for (const part of value.split(',')) {
-      const id = part.trim()
-      if (!id) continue
-      if (!MEMBER_ID_PATTERN.test(id)) {
-        return { members: [], error: `member 包含非法 id：${id}` }
-      }
-      if (!ids.includes(id)) ids.push(id)
-    }
-  }
-  if (ids.length > MAX_MEMBERS) {
-    return { members: [], error: `member 最多 ${MAX_MEMBERS} 个` }
-  }
-  return { members: ids, error: null }
+  const { ids, error } = parseApiIds(searchParams, ['member', 'members'], 'member', MAX_MEMBERS)
+  return { members: ids, error }
 }
 
 export function parseStreamSearchParams(searchParams: URLSearchParams): ParsedStreamSearchParams {
@@ -144,7 +113,7 @@ export function parseStreamSearchParams(searchParams: URLSearchParams): ParsedSt
     return { params: defaults, error: 'from 不能晚于 to' }
   }
 
-  const limit = parseInteger(
+  const limit = parseApiInteger(
     searchParams.get('limit'),
     STREAM_SEARCH_DEFAULT_LIMIT,
     'limit',
@@ -153,7 +122,7 @@ export function parseStreamSearchParams(searchParams: URLSearchParams): ParsedSt
   )
   if (limit.error) return { params: defaults, error: limit.error }
 
-  const offset = parseInteger(searchParams.get('offset'), 0, 'offset', 0, MAX_OFFSET)
+  const offset = parseApiInteger(searchParams.get('offset'), 0, 'offset', 0, MAX_OFFSET)
   if (offset.error) return { params: defaults, error: offset.error }
 
   return {

@@ -40,6 +40,8 @@ export interface GetCalendarDataOptions {
   datasetId?: string;
   /** 页面已经取过成员时传进来，省一条查询。 */
   members?: CalendarMember[];
+  /** 默认带上没有日期也没有时间的旧行；对外接口需要能关掉。 */
+  includeUndated?: boolean;
   now?: Date;
 }
 
@@ -79,13 +81,45 @@ export function buildStreamQueries(db: Db, options: { from: string; to: string; 
     .orderBy(streams.startedAt)
 }
 
+/**
+ * 日程查询的 WHERE：日期命中、无日期但精确时间命中，以及（可选）完全没有日期的旧行。
+ * 单独导出便于单测直接渲染 SQL，不必构造完整 select。
+ */
+export function buildScheduleWhere(options: {
+  from: string;
+  to: string;
+  datasetId?: string;
+  includeUndated?: boolean;
+}) {
+  const fromTime = new Date(`${options.from}T00:00:00+09:00`);
+  const toTime = new Date(`${addDays(options.to, 1)}T00:00:00+09:00`);
+
+  return and(
+    options.datasetId ? eq(scheduledStreams.datasetId, options.datasetId) : undefined,
+    or(
+      and(
+        gte(scheduledStreams.date, options.from),
+        lte(scheduledStreams.date, options.to),
+      ),
+      and(
+        isNull(scheduledStreams.date),
+        gte(scheduledStreams.scheduledAt, fromTime),
+        lt(scheduledStreams.scheduledAt, toTime),
+      ),
+      options.includeUndated === false
+        ? undefined
+        : and(
+          isNull(scheduledStreams.date),
+          isNull(scheduledStreams.scheduledAt),
+        ),
+    ),
+  );
+}
+
 export function buildScheduleQueries(
   db: Db,
   options: { from: string; to: string; datasetId?: string; includeUndated?: boolean },
 ) {
-  const fromTime = new Date(`${options.from}T00:00:00+09:00`);
-  const toTime = new Date(`${addDays(options.to, 1)}T00:00:00+09:00`);
-
   return db
     .select({
       datasetId: scheduledStreams.datasetId,
@@ -108,28 +142,7 @@ export function buildScheduleQueries(
       updatedAt: scheduledStreams.updatedAt,
     })
     .from(scheduledStreams)
-    .where(
-      and(
-        options.datasetId ? eq(scheduledStreams.datasetId, options.datasetId) : undefined,
-        or(
-          and(
-            gte(scheduledStreams.date, options.from),
-            lte(scheduledStreams.date, options.to),
-          ),
-          and(
-            isNull(scheduledStreams.date),
-            gte(scheduledStreams.scheduledAt, fromTime),
-            lt(scheduledStreams.scheduledAt, toTime),
-          ),
-          options.includeUndated === false
-            ? undefined
-            : and(
-              isNull(scheduledStreams.date),
-              isNull(scheduledStreams.scheduledAt),
-            ),
-        ),
-      ),
-    )
+    .where(buildScheduleWhere(options))
     .orderBy(scheduledStreams.scheduledAt);
 }
 
@@ -223,7 +236,10 @@ export async function getCalendarData(
 ): Promise<CalendarPageData> {
   const now = options.now ?? new Date();
   const streamRowsQuery = buildStreamQueries(db, options);
-  const scheduleRowsQuery = buildScheduleQueries(db, options);
+  const scheduleRowsQuery = buildScheduleQueries(db, {
+    ...options,
+    includeUndated: options.includeUndated ?? true,
+  });
 
   let members: CalendarMember[];
   let streamRows: StreamQueryRow[];

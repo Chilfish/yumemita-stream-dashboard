@@ -88,6 +88,7 @@ const datapack = SCHEMAS["stream-datapack.v2"].schema;
 const transcript = SCHEMAS["transcript.v1"].schema;
 const densities = SCHEMAS["densities.v1"].schema;
 const streamSearch = SCHEMAS["stream-search.v1"].schema;
+const calendar = SCHEMAS["calendar.v1"].schema;
 
 /** 与 `/api/packs` 的实际输出同形：v2 全量字段齐全。 */
 function pack(): Record<string, unknown> {
@@ -348,6 +349,56 @@ describe("JSON Schema 与真实响应同形", () => {
       ],
     };
     expect(validate(payload, streamSearch, streamSearch)).toEqual([]);
+  });
+
+  it("calendar 通过校验", () => {
+    const payload = {
+      schema: "yumemita.calendar/v1",
+      query: {
+        from: "2026-11-27",
+        to: "2027-02-02",
+        members: [],
+        includeCancelled: true,
+        includeUndated: false,
+        limit: 100,
+        offset: 0,
+      },
+      total: 1,
+      count: 1,
+      nextOffset: null,
+      now: "2026-12-04T03:00:00.000Z",
+      events: [
+        {
+          key: "schedule:arale:manual:2026-12-05-late",
+          datasetId: "arale",
+          participantIds: [],
+          videoId: null,
+          title: "歌枠",
+          at: "2026-12-05T11:00:00.000Z",
+          date: "2026-12-05",
+          slot: "late",
+          kind: "sing",
+          timeTentative: false,
+          endAt: null,
+          expectedMinutes: 120,
+          cancelled: false,
+          hasStream: false,
+          lastLiveAt: null,
+          memberOnly: false,
+          source: "manual",
+          href: null,
+          url: null,
+          state: "upcoming",
+          memberLabel: "仲町あられ",
+          memberKind: "member",
+          color: "#f00",
+          participantLabels: [],
+          memberAvatar: null,
+          links: { page: null },
+        },
+      ],
+    };
+    expect(validate(payload, calendar, calendar)).toEqual([]);
   });
 
   it("每个 $defs 都被引用且能被解析", () => {

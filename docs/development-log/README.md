@@ -17,6 +17,7 @@
 
 | 日期 | 主题 | 状态 |
 | --- | --- | --- |
+| 2026-12-04 | 新增日历事件接口 `/api/calendar`，与场次搜索同一套参数与 schema 约定 | ✅ |
 | 2026-12-01 | 给 Claude Code 加 `CLAUDE.md` 与 `.claude/skills` 符号链接，与 `AGENTS.md` / `.agents/skills` 共用一份 | ✅ |
 | 2026-12-01 | 日程标题锁定 `title_locked`：人工译名不再被频道同步覆盖 | 🚧 代码与本地迁移完成；线上迁移待确认 |
 | 2026-11-24 | 修 CI：`db pull` 误用 devkit 已删的 `readOnlineTarget`；`db pull` 线上增量同步到本机；anon-tweet 技能改用 TS CLI | ✅ |

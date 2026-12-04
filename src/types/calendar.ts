@@ -142,3 +142,37 @@ export interface CalendarParams {
   /** null = 按断点选择：桌面月视图、移动议程。 */
   view: CalendarViewMode | null;
 }
+
+/** `/api/calendar` 归一化后的查询参数。 */
+export interface CalendarApiParams {
+  /** JST 日期，闭区间。 */
+  from: string;
+  to: string;
+  /** 空数组 = 不过滤；命中口径与日历页面一致。 */
+  members: string[];
+  includeCancelled: boolean;
+  includeUndated: boolean;
+  limit: number;
+  offset: number;
+}
+
+/** `/api/calendar` 的一行：日历事件 + 绝对站内链接。 */
+export interface CalendarApiItem extends CalendarEvent {
+  links: {
+    /** 已结束场次才有单场页；未来日程为 null。 */
+    page: string | null;
+  };
+}
+
+export interface CalendarApiResponse {
+  schema: "yumemita.calendar/v1";
+  query: CalendarApiParams;
+  /** 全量匹配条数，不受 limit/offset 影响。 */
+  total: number;
+  count: number;
+  nextOffset: number | null;
+  /** SSR 时刻，用来复算 `state` 与「直播中」窗口。 */
+  now: string;
+  events: CalendarApiItem[];
+}
+

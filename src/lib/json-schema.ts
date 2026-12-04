@@ -29,6 +29,11 @@ import type {
   VstatsInfo,
 } from '@/types/datapack'
 import type { StreamSearchItem, StreamSearchResponse } from '@/types/dataset'
+import type {
+  CalendarApiItem,
+  CalendarApiParams,
+  CalendarApiResponse,
+} from '@/types/calendar'
 import type { TranscriptFrontmatter, TranscriptPayload } from '@/lib/transcripts'
 
 /**
@@ -94,6 +99,9 @@ export type SchemaKeyParity = AssertAllTrue<
     AssertSameKeys<keyof typeof transcriptSchema.properties, keyof TranscriptPayload>,
     AssertSameKeys<keyof typeof streamSearchItem.properties, keyof StreamSearchItem>,
     AssertSameKeys<keyof typeof streamSearchSchema.properties, keyof StreamSearchResponse>,
+    AssertSameKeys<keyof typeof calendarEvent.properties, keyof CalendarApiItem>,
+    AssertSameKeys<keyof typeof calendarApiQuery.properties, keyof CalendarApiParams>,
+    AssertSameKeys<keyof typeof calendarSchema.properties, keyof CalendarApiResponse>,
   ]
 >
 
@@ -738,6 +746,108 @@ const streamSearchSchema = {
   },
 } as const
 
+const calendarApiQuery = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['from', 'to', 'members', 'includeCancelled', 'includeUndated', 'limit', 'offset'],
+  properties: {
+    from: { type: 'string' },
+    to: { type: 'string' },
+    members: arrayOf({ type: 'string' }),
+    includeCancelled: { type: 'boolean' },
+    includeUndated: { type: 'boolean' },
+    limit: { type: 'number' },
+    offset: { type: 'number' },
+  },
+} as const
+const calendarEvent = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'key',
+    'datasetId',
+    'participantIds',
+    'videoId',
+    'title',
+    'at',
+    'date',
+    'slot',
+    'kind',
+    'timeTentative',
+    'endAt',
+    'expectedMinutes',
+    'cancelled',
+    'hasStream',
+    'lastLiveAt',
+    'memberOnly',
+    'source',
+    'href',
+    'url',
+    'state',
+    'memberLabel',
+    'memberKind',
+    'color',
+    'participantLabels',
+    'memberAvatar',
+    'links',
+  ],
+  properties: {
+    key: { type: 'string' },
+    datasetId: { type: 'string' },
+    participantIds: arrayOf({ type: 'string' }),
+    videoId: nullableString,
+    title: { type: 'string' },
+    at: nullableString,
+    date: nullableString,
+    slot: { type: ['string', 'null'], enum: ['early', 'mid', 'late', null] },
+    kind: { type: ['string', 'null'], enum: ['sing', 'event', 'talk', 'game', null] },
+    timeTentative: { type: 'boolean' },
+    endAt: nullableString,
+    expectedMinutes: nullableNumber,
+    cancelled: { type: 'boolean' },
+    hasStream: { type: 'boolean' },
+    lastLiveAt: nullableString,
+    memberOnly: { type: 'boolean' },
+    source: { type: 'string', enum: ['stream', 'youtube', 'manual'] },
+    href: nullableString,
+    url: nullableString,
+    state: {
+      type: 'string',
+      enum: ['done', 'live', 'upcoming', 'cancelled', 'pending', 'undated'],
+    },
+    memberLabel: { type: 'string' },
+    memberKind: { type: 'string', enum: ['member', 'official'] },
+    color: { type: 'string' },
+    participantLabels: arrayOf({ type: 'string' }),
+    memberAvatar: nullableString,
+    links: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['page'],
+      properties: { page: nullableString },
+    },
+  },
+} as const
+const calendarSchema = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  title: 'yumemita.calendar',
+  description:
+    '全组直播日历的事件流：已结束场次与未来日程合并成同一种事件，`state` 按响应里的 `now` 派生。',
+  type: 'object',
+  additionalProperties: false,
+  required: ['schema', 'query', 'total', 'count', 'nextOffset', 'now', 'events'],
+  properties: {
+    schema: { type: 'string', enum: ['yumemita.calendar/v1'] },
+    query: ref('calendarApiQuery'),
+    total: { type: 'number' },
+    count: { type: 'number' },
+    nextOffset: { oneOf: [{ type: 'number' }, { type: 'null' }] },
+    now: { type: 'string' },
+    events: arrayOf(ref('calendarEvent')),
+  },
+  $defs: { calendarApiQuery, calendarEvent },
+} as const
+
 export const SCHEMAS = {
   'stream-datapack.v2': {
     title: '单场完整 datapack',
@@ -758,6 +868,11 @@ export const SCHEMAS = {
     title: '场次搜索',
     summary: '`/api/streams?...` 的响应结构。',
     schema: streamSearchSchema,
+  },
+  'calendar.v1': {
+    title: '直播日历',
+    summary: '`/api/calendar?...` 的响应结构。',
+    schema: calendarSchema,
   },
 } satisfies Record<string, SchemaEntry>
 

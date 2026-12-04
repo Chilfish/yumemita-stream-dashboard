@@ -65,6 +65,7 @@
 | `FR-STREAM-001` | P0 | 场次列表可搜索、筛选、排序、导出 | `AC-STREAM-001`：`q` / `type` / `sort` / `dir` / `vstats` 写入 URL；刷新与前进后退保持状态；可导出 CSV（手工） | ✅ | README / architecture |
 | `FR-STREAM-002` | P0 | 单场页提供分段详情 | `AC-STREAM-002`：概览、时间轴、弹幕与词、付费、评论可切换；`?view=` 可分享；有稿时出现逐字稿分段；评论里的裸时间码跳 YouTube 对应位置，简介里的不处理（单测 + 手工） | ✅ | README / ui-refactor |
 | `FR-STREAM-003` | P1 | 为 Agent 提供跨成员场次搜索接口 | `AC-STREAM-003`：`GET /api/streams` 支持 `q`（标题 / videoId / 日期子串）、`member`（逗号分隔）、`type`、`from` / `to`、`availability`、`sort` / `dir`、`limit` / `offset`；返回 `{ schema, query, total, count, nextOffset, streams }`，每项带内容类型与 HTML / Markdown / pack 链接；会限场次指标按 0 / null 屏蔽；非法参数 400 且带字段名；缓存 tag 为 `streams`，`publish purge --dataset` 一并失效（单测 + 手工） | ✅ | 2026-11-23 需求 |
+| `FR-CAL-014` | P1 | 为 Agent 提供日历事件接口 | `AC-CAL-014`：`GET /api/calendar` 按 JST 日期窗口返回已结束场次与未来日程合并后的事件流，支持 `from` / `to`（默认今天 −7 天到 +60 天，跨度 ≤ 400 天）、`member`（逗号分隔，命中口径与日历页一致）、`includeCancelled`、`includeUndated`、`limit` / `offset`；返回 `{ schema, query, total, count, nextOffset, now, events }`，每项带派生 `state`、`source` 与 `links.page`；非法参数 400 且带字段名；缓存 tag 为 `schedule` + `group`；`/schemas/calendar.v1.json` 与 `llms.txt` 同步登记（单测 + 手工） | ✅ | 2026-12-04 需求 |
 | `FR-TREND-001` | P1 | 趋势页提供月度与类型分析 | `AC-TREND-001`：`/:datasetId/trends` 展示月度趋势、月度明细、内容类型对比、典型节奏曲线、全期榜单（手工） | ✅ | README / roadmap |
 | `FR-GALLERY-001` | P1 | 成员相册按 JST 自然月分组 | `AC-GALLERY-001`：`/:datasetId/gallery` 按月份分组，图片懒加载，`?order=` 可分享；390 / 320px 无横向滚动（手工） | ✅ | archive/product-direction |
 | `FR-GALLERY-002` | P1 | 全组相册支持跨成员筛选 | `AC-GALLERY-002`：`/gallery` 展示全部成员封面，`?member=` / `?type=` 写进 URL（手工） | ✅ | archive/product-direction |
@@ -111,7 +112,7 @@
 | 需求 | 实现位置 | 说明 |
 | --- | --- | --- |
 | `FR-HOME-001` / `FR-MEMBER-001` | `src/pages/`、`src/components/dashboard/group/`、`src/components/dashboard/home/member-home-view.tsx` | 组级与成员级页面 |
-| `FR-CAL-001`–`FR-CAL-012` | `src/pages/calendar.astro`、`src/pages/[datasetId]/calendar.astro`、`src/pages/admin/schedule.astro`、`src/pages/api/admin/schedule.ts`、`src/db/queries/calendar.ts`、`src/lib/calendar.ts`、`src/components/dashboard/calendar/calendar-view.tsx`、`src/components/dashboard/calendar/day-timeline.tsx`、`scripts/lib/schedule-sync.ts` | 读取、月历 / 议程、自动同步、管理端写入、读取时关联与今天+明天时间线已落地；ICS 暂缓。方案见 [live-calendar.md](../planning/live-calendar.md)，接口见 [schedule-admin.md](../engineering/schedule-admin.md) |
+| `FR-CAL-001`–`FR-CAL-014` | `src/pages/calendar.astro`、`src/pages/[datasetId]/calendar.astro`、`src/pages/admin/schedule.astro`、`src/pages/api/admin/schedule.ts`、`src/pages/api/calendar.ts`、`src/db/queries/calendar.ts`、`src/lib/calendar.ts`、`src/lib/calendar-api.ts`、`src/components/dashboard/calendar/calendar-view.tsx`、`src/components/dashboard/calendar/day-timeline.tsx`、`scripts/lib/schedule-sync.ts` | 读取、月历 / 议程、自动同步、管理端写入、读取时关联、今天+明天时间线与对外的日历事件接口已落地；ICS 暂缓。方案见 [live-calendar.md](../planning/live-calendar.md)，管理接口见 [schedule-admin.md](../engineering/schedule-admin.md) |
 | `FR-STREAM-001` | `src/components/dashboard/streams/streams-view.tsx`、`src/lib/table-params.ts` | 表格与 URL 状态 |
 | `FR-STREAM-002` | `src/components/dashboard/stream/stream-detail-view.tsx` 等 | 单场分段 |
 | `FR-TREND-001` | `src/components/dashboard/trends/trends-view.tsx`、`src/lib/aggregate.ts` | 聚合与图表 |
@@ -143,3 +144,4 @@
 | 2026-11-21 | 新增 `FR-DATA-007` / `FR-DATA-008` 官方账号场次：独立归属、不并入成员个人场次；`data update` 只同步配置账号，其他官方场次手动添加。POC 中 | v1.10 |
 | 2026-11-21 | 新增 `FR-DATA-009` 手动添加官方联动场次（`data official`）；明确日历与全组相册包含官方场次，成员口径不含 | v1.11 |
 | 2026-11-23 | 新增 `FR-STREAM-003` 跨成员场次搜索接口 `/api/streams`，供 Agent 索引与筛选 | v1.12 |
+| 2026-12-04 | 新增 `FR-CAL-014` 日历事件接口 `/api/calendar`，供 Agent 读取日程与近期场次；同步 JSON Schema 与 `llms.txt` | v1.13 |
